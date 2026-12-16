@@ -1,0 +1,182 @@
+.TH VEN 1 "October 2026" "VEN 1.0.0" "User Commands"
+.SH NAME
+ven \- identify hash formats and check candidate passwords against hashes or WPA/WPA2 captures
+.SH SYNOPSIS
+.B ven
+[\fIOPTIONS\fR] [\fIHASH\fR] [\fIWORDLIST_POS\fR]
+.br
+.B ven -f
+\fIHASH_FILE\fR [\fIOPTIONS\fR]
+.br
+.B ven -c
+\fICAPTURE\fR [\fIOPTIONS\fR]
+.SH DESCRIPTION
+.B VEN
+identifies supported hash formats and tests candidate passwords from its built-in list, a supplied wordlist, or a generated character set. It also checks candidate passphrases against supported WPA/WPA2 capture records.
+.PP
+For each candidate, VEN applies the selected format's verification operation and compares the result with the stored hash or captured authentication value. Salted and iterated formats use the parameters encoded in the input. A successful result means a candidate matched; failure means only that none of the candidates tried matched.
+.PP
+Use only hashes and captures you own or are authorized to audit. VEN performs local candidate checking: it does not recover passwords outside the supplied candidate set. Runtime depends on the algorithm, its work factor, and candidate count. Brute-force candidate counts grow exponentially with password length and character-set size.
+.PP
+A single hash can be supplied as the first positional argument. If no wordlist is supplied, VEN uses its built-in candidate list. Hash-file input reads one hash per non-empty line. Brute-force mode generates candidates from the selected character set and lengths.
+.SH HASH FORMATS
+.TP
+.B am
+VEN's custom \fB$am$\fR format. Its cost controls repeated work and affects checking time.
+.TP
+.B bcrypt
+Prefixes \fB$2a$\fR, \fB$2b$\fR, and \fB$2y$\fR. Requires the optional Python \fBbcrypt\fR package.
+.TP
+.B pbkdf2-sha1, pbkdf2-sha256, pbkdf2-sha512
+Encoded PBKDF2 hashes supported by VEN's parser. The embedded iteration count affects checking speed.
+.TP
+.B yescrypt, sha512crypt, sha256crypt, md5crypt
+System crypt formats. Support depends on the platform's crypt implementation; yescrypt is especially library-dependent. Linux may provide libcrypt even when Python's \fBcrypt\fR module is absent.
+.TP
+.B md4, md5, sha1, sha256, sha384, sha512
+Unsalted hexadecimal digests. A 32-character hexadecimal value is ambiguous between MD4 and MD5; auto-detection chooses MD5. Use \fB--algo md4\fR to select MD4.
+.PP
+Use \fBven --list-formats\fR to print supported names. Auto-detection cannot disambiguate formats with identical textual shape; force the intended algorithm with \fB--algo\fR when necessary.
+.SH WPA/WPA2 INPUTS
+VEN accepts classic libpcap \fB.cap\fR captures containing supported WPA/WPA2 handshake records and Hashcat \fB.hc22000\fR inputs containing supported PMKID/EAPOL records. WPA key derivation uses PBKDF2-HMAC-SHA1. The tool does not support \fB.pcapng\fR or \fB.hccapx\fR inputs.
+.PP
+Classic captures may need an ESSID when the network name was not captured. Use BSSID to select an access point when multiple networks are present. The input must contain the required authentication records; a filename suffix alone does not make an incomplete capture usable.
+.SH OPTIONS
+.TP
+.B -h, --help
+Show command help and exit.
+.TP
+.BI -f\ FILE,\ --file\ FILE
+Read hashes, one per line.
+.TP
+.BI -w\ WORDLIST,\ --wordlist\ WORDLIST
+Read candidate passwords, one per line. The built-in list is used when no list is supplied where applicable.
+.TP
+.BI -j\ JOBS,\ --jobs\ JOBS
+Number of worker threads for supported wordlist and WPA checks. Default: 1. More workers use additional CPU and memory. Brute-force hash mode is not parallelized by this option.
+.TP
+.B -b, --brute
+Generate candidates instead of reading a wordlist. Default lengths are 4 through 6. WPA passphrases must be 8 through 63 characters.
+.TP
+.BI --min-len\ LENGTH
+Shortest generated candidate length. Default: 4.
+.TP
+.BI --max-len\ LENGTH
+Longest generated candidate length. Default: 6. Candidate count grows exponentially with length and character-set size.
+.TP
+.B -d, --digits
+Include digits 0 through 9 in the generated character set.
+.TP
+.B -l, --lower
+Include lowercase ASCII letters.
+.TP
+.B -u, --upper
+Include uppercase ASCII letters.
+.TP
+.B -s, --special
+Include the ASCII punctuation set displayed by \fBven --help\fR.
+.TP
+.BI --charset\ CHARS
+Use a literal custom character set if none of \fB-d\fR, \fB-l\fR, \fB-u\fR, or \fB-s\fR is selected. Default when no set is selected: digits plus lowercase letters.
+.TP
+.BI --algo\ FORMAT
+Force a hash format instead of auto-detecting. Choices: \fBauto\fR, \fBam\fR, \fBbcrypt\fR, \fBpbkdf2-sha1\fR, \fBpbkdf2-sha256\fR, \fBpbkdf2-sha512\fR, \fByescrypt\fR, \fBsha512crypt\fR, \fBsha256crypt\fR, \fBmd5crypt\fR, \fBmd4\fR, \fBmd5\fR, \fBsha1\fR, \fBsha256\fR, \fBsha384\fR, and \fBsha512\fR.
+.TP
+.BI -c\ CAPTURE,\ --cap\ CAPTURE
+Check WPA/WPA2 candidates against a classic \fB.cap\fR or Hashcat \fB.hc22000\fR file.
+.TP
+.BI --essid\ NAME
+Supply the network name when it is absent from a classic capture.
+.TP
+.BI --bssid\ MAC
+Select an access point by MAC address when a capture has multiple networks.
+.TP
+.B --list-formats
+Print supported hash formats and WPA input types.
+.TP
+.B --version, -V
+Print VEN's release version and exit.
+.TP
+.B update, --update, -U
+Fetch the latest VEN script, version marker, and manual page from Codeberg. Changed files are installed even when the version marker is unchanged or lower than the installed version. The marker remains under manual release control and is copied from the repository. Network access is required; updating files in a protected directory may require sudo. This updates the installed copy, not a cloned working tree.
+.SH EXAMPLES
+Check one MD5 digest using the built-in candidate list:
+.PP
+.nf
+ven 5f4dcc3b5aa765d61d8327deb882cf99
+.fi
+.PP
+Check hashes from a file against a candidate list:
+.PP
+.nf
+ven -f hashes.txt -w candidates.txt
+.fi
+.PP
+Try lowercase candidates of lengths one through three against a test digest:
+.PP
+.nf
+ven 0cc175b9c0f1b6a831c399e269772661 -b --charset abc \\
+  --min-len 1 --max-len 3
+.fi
+.PP
+Combine digits and lowercase letters for a bounded range:
+.PP
+.nf
+ven -f hashes.txt -b -d -l --min-len 4 --max-len 5
+.fi
+.PP
+Force SHA-256 crypt for a hash file:
+.PP
+.nf
+ven -f hashes.txt --algo sha256crypt -w candidates.txt
+.fi
+.PP
+Check a classic capture using a wordlist and select an access point:
+.PP
+.nf
+ven -c handshake.cap -w candidates.txt \\
+  --essid 'Lab Network' --bssid AA:BB:CC:DD:EE:FF
+.fi
+.PP
+Check a Hashcat hc22000 file:
+.PP
+.nf
+ven -c capture.hc22000 -w candidates.txt -j 4
+.fi
+.PP
+List formats and print the version:
+.PP
+.nf
+ven --list-formats
+ven --version
+.fi
+.SH PROGRESS AND INTERRUPTION
+During supported single-worker scans, pressing Enter requests a progress report. Ctrl+C stops the scan. Wordlist and brute-force scans report candidate counts and elapsed time. Expensive algorithms can make even a modest candidate list take a long time.
+.SH TROUBLESHOOTING
+.TP
+.B Unsupported crypt format
+The system crypt library may not implement a requested scheme. VEN warns or skips when no usable implementation is available. The optional \fBlegacycrypt\fR package may help when Python lacks the old standard-library module, but cannot add algorithm support missing from the system library.
+.TP
+.B Bcrypt package missing
+Install the optional dependency in an appropriate Python environment with \fBpython3 -m pip install bcrypt\fR.
+.TP
+.B Command still shows an old version
+Check \fBcommand -v ven\fR, install from the intended checkout, and run \fBhash -r\fR in Bash. \fBven update\fR updates an installed script, not source files in a cloned repository.
+.TP
+.B WPA capture has no usable handshake
+Confirm the capture contains the required exchange; use \fB--essid\fR if the SSID is missing and \fB--bssid\fR to select a network. VEN does not convert unsupported capture formats.
+.SH FILES
+.TP
+.I /usr/local/bin/ven
+Installed command wrapper.
+.TP
+.I /usr/local/share/man/man1/ven.1
+This manual page.
+.TP
+.I VERSION
+Release marker installed beside the Python program.
+.SH SEE ALSO
+.BR ken (1),
+.BR openssl (1)
+.SH BUGS
+Format detection and platform library support have limitations. Verify the format before interpreting a negative result.

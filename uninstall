@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# ven-uninstaller
+set -euo pipefail
+
+if [[ "$#" -ne 1 || "$1" != "ven" ]]; then
+    printf 'Usage: sudo uninstall ven\n' >&2
+    exit 2
+fi
+
+if [[ "$EUID" -ne 0 ]]; then
+    printf 'Run this command with sudo: sudo uninstall ven\n' >&2
+    exit 1
+fi
+
+BINDIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PREFIX="$(dirname -- "$BINDIR")"
+rm -f -- "$BINDIR/ven" "$BINDIR/ven.py" "$BINDIR/ken" "$BINDIR/ken.py" \
+    "$BINDIR/kenconsole" "$BINDIR/KEN_VERSION" "$BINDIR/VERSION" "$BINDIR/uninstall"
+rm -f -- "$PREFIX/share/man/man1/ken.1" "$PREFIX/share/man/man1/ven.1"
+printf 'Removed ven, KEN, and their man pages from %s\n' "$PREFIX"

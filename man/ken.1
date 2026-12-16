@@ -1,0 +1,237 @@
+.TH KEN 1 "October 2026" "KEN 1.0.0" "User Commands"
+.SH NAME
+ken \- HTTP SQL injection detection scanner
+.SH SYNOPSIS
+.B ken
+[\fIOPTIONS\fR] [\fIURL\fR]
+.br
+.B kenconsole
+.SH DESCRIPTION
+.B KEN
+sends SQL injection test inputs to one HTTP endpoint and compares responses with a baseline. It reports potential boolean, error, UNION, timing, stacked-query, or inference signals. A finding is heuristic and requires manual confirmation; it is not proof that data can be read or changed.
+.PP
+Use KEN only on systems you own or are explicitly authorized to assess. Requests can create server load, trigger security controls, and appear in application logs. Prefer a staging environment. KEN does not crawl a site, extract database contents, or intentionally modify database records.
+.PP
+The current implementation supports GET query parameters, URL-encoded POST form data, JSON object POST bodies, and explicitly selected URL path segments. It tests the first field by default; use \fB--param\fR or \fB--path-param\fR to select a specific field. It does not crawl pages, discover API routes, enumerate schemas, or replace a comprehensive application security test.
+.SH OPTIONS
+.TP
+.BI URL
+HTTP or HTTPS target URL. Include a parameter and representative value, for example \fBhttps://staging.example.test/item?id=7\fR. If omitted, KEN prints usage. Use \fBkenconsole\fR to open the interactive console.
+.TP
+.B --version
+Print KEN's release version and exit.
+.TP
+.B update, --update, -U
+Fetch the latest KEN script, version marker, and manual page from Codeberg. Changed files are installed even when the version marker is unchanged or lower than the installed version. The marker remains under manual release control and is copied from the repository. A protected install may prompt for sudo. This updates the installed copy, not every file in a cloned working tree.
+.TP
+.BI --techniques\ LIST
+Comma-separated technique names: \fBboolean\fR, \fBerror\fR, \fBunion\fR, \fBtime\fR, \fBsleep\fR, \fBstacked\fR, and \fBinference\fR. Default: boolean,error,union,time,sleep,inference.
+.TP
+.B --all
+Run every technique, including stacked-query checks. This sends more requests than the default scan.
+.TP
+.B --list-techniques
+Print technique names and descriptions, then exit.
+.TP
+.B --csrf
+Passively fetch the URL with GET and inspect HTML forms, hidden CSRF-token fields, response cookies and SameSite attributes, plus same-origin scripts for localStorage Bearer-auth patterns. This does not submit forms or perform state-changing requests. Results are heuristic; authenticated browser flows and dynamically rendered actions may need separate review.
+.TP
+.B --auth-audit
+Passively summarize login/password forms, session-like cookie names and flags, HTTP status, and detected client-side Bearer-token patterns. Cookie values are not printed. Does not submit credentials or test logout/session invalidation.
+.TP
+.B --browser
+Launch an interactive, visible Chromium browser using the optional Playwright dependency. You can sign in and interact manually while KEN streams page navigations and fetch/XHR methods, sanitized URLs, and response codes. Query values, request bodies, headers, cookie values, and authorization tokens are not recorded. No automatic form submissions or injection payloads are sent in browser mode.
+.TP
+.BI --method\ METHOD
+HTTP method. Use GET or POST. Default: GET.
+.TP
+.BI --data\ FORM
+URL-encoded POST form body, such as \fBitem=7&view=full\fR. Use with \fB--method POST\fR.
+.TP
+.BI --json\ OBJECT
+JSON object POST body, such as \fB'{"username":"test","password":"dummy"}'\fR. Use with \fB--method POST\fR. Cannot be combined with \fB--data\fR.
+.TP
+.BI --param\ NAME
+Select the query, form, or JSON field to test. By default KEN tests the first field. The selected field must already exist in the supplied request.
+.TP
+.BI --path-param\ VALUE
+Test a matching existing URL path segment, such as \fB1\fR in \fB/api/courses/1/\fR. KEN replaces the first exact match and URL-encodes each payload.
+.TP
+.BI --cookie\ COOKIES
+Cookie header value, such as \fBsession=abc123; theme=light\fR.
+.TP
+.BI --header\ HEADER
+Additional HTTP header in \fBName: Value\fR form. May be repeated.
+.TP
+.BI --timeout\ SECONDS
+Timeout for each HTTP request. Must be greater than zero. Default: 5 seconds.
+.TP
+.BI --jobs\ COUNT
+Run up to this many technique checks concurrently. Must be at least 1. Default: 1. Parallel scans can increase target load and findings may print in completion order.
+.SH TECHNIQUES
+.TP
+.B boolean
+Sends paired true/false-style expressions and compares each pair's response body and HTTP status. An ordinary error or 404 response shared by both conditions is not sufficient evidence. Dynamic pages can still produce false positives or hide a finding.
+.TP
+.B error
+Looks for recognized database error signatures in a probe response that were absent from the baseline. HTTP error response bodies are inspected too; generic words such as "error" are not sufficient by themselves.
+.TP
+.B union
+Sends UNION-shaped test inputs and looks for response changes or visible indicators. A positive result does not prove usable column alignment or data extraction.
+.TP
+.B time, sleep
+Sends database-specific delay expressions and looks for slow responses. Network jitter, server load, and the current broad elapsed-time heuristic can cause false results; confirm with repeated controlled requests.
+.TP
+.B stacked
+Sends limited stacked SELECT and delay checks. The probes do not intentionally issue DROP, UPDATE, or CREATE statements. Server and database behavior varies.
+.TP
+.B inference
+Sends conditional expressions and looks for response differences. It does not automate character-by-character extraction.
+.SH OUTPUT
+Each completed technique prints its status, elapsed time, and a short detail. A potential finding prints \fBVULNERABLE to <technique> SQL injection technique.\fR and the request target. Treat this as a candidate finding, not a verified vulnerability. KEN continues with remaining techniques. Press Ctrl+C to request a stop.
+.SH CONSOLE
+.B kenconsole
+starts the prompt interface. Commands:
+.TP
+.B set url URL
+Set the default target URL.
+.TP
+.B set method GET|POST
+Select the request method.
+.TP
+.B set data key=value\&[&...]
+Set URL-encoded POST form data.
+.TP
+.B set json JSON
+Set a JSON object POST body, for example \fB{"username":"test","password":"dummy"}\fR.
+.TP
+.B set param NAME
+Select the query, form, or JSON field to inject.
+.TP
+.B set pathparam SEGMENT
+Select an existing URL path segment, such as the course ID in \fB/api/courses/1/\fR.
+.TP
+.B set techniques all|NAME[,NAME...]
+Choose scan techniques.
+.TP
+.B add header Name:Value
+Set or replace a request header.
+.TP
+.B add cookie Name=Value
+Set or replace one cookie.
+.TP
+.B clear headers
+Remove configured custom headers.
+.TP
+.B clear cookies
+Remove configured cookies.
+.TP
+.B show config
+Print current target and request settings.
+.TP
+.B list
+List technique names.
+.TP
+.B scan [URL]
+Scan the configured URL or a URL supplied to this command.
+.TP
+.B help, exit, quit
+Show help or leave the console.
+.SH BROWSER OBSERVER
+Install the optional browser dependency and Chromium:
+.PP
+.nf
+python3 -m pip install -r requirements-browser.txt
+python3 -m playwright install chromium
+.fi
+.PP
+Then launch an interactive session:
+.PP
+.nf
+ken 'https://staging.example.test/courses/5' --browser
+.fi
+.PP
+Use the visible browser normally; KEN reports observed endpoints in the terminal. Query values and embedded URL credentials are redacted, but URL paths remain visible. Close the browser or press Ctrl+C to stop. The observer is for endpoint discovery, not automated testing. It uses an ephemeral browser context and does not persist credentials. It cannot fully validate browser security attributes, token expiration, or CSRF behavior by itself.
+.SH EXAMPLES
+Print the version and technique list:
+.PP
+.nf
+ken --version
+ken --list-techniques
+.fi
+.PP
+Update KEN from Codeberg:
+.PP
+.nf
+ken update
+.fi
+.PP
+Run the default checks against an authorized staging endpoint:
+.PP
+.nf
+ken 'https://staging.example.test/product?id=7'
+.fi
+.PP
+Select techniques, request timeout, and concurrency:
+.PP
+.nf
+ken 'https://staging.example.test/product?id=7' \\
+  --techniques boolean,error,union --timeout 4 --jobs 2
+.fi
+.PP
+Test a URL-encoded POST form and provide a test session cookie:
+.PP
+.nf
+ken 'https://staging.example.test/search' --method POST \\
+  --data 'query=blue&page=1' --cookie 'session=TEST_SESSION'
+.fi
+.PP
+Test a JSON login field with deliberately invalid test credentials:
+.PP
+.nf
+ken 'https://staging.example.test/api/auth/login/' --method POST \\
+  --json '{"username":"ken-test@example.invalid","password":"dummy"}' \\
+  --param username --techniques boolean,error
+.fi
+.PP
+Test a REST resource ID in the URL path:
+.PP
+.nf
+ken 'https://staging.example.test/api/courses/1/' \\
+  --path-param 1 --techniques boolean,error
+.fi
+.PP
+Passively audit a page for CSRF indicators without submitting its controls:
+.PP
+.nf
+ken 'https://staging.example.test/courses/5' --csrf
+.fi
+.PP
+Passively inspect authentication and session indicators:
+.PP
+.nf
+ken 'https://staging.example.test/login' --auth-audit
+.fi
+.PP
+Supply an HTTP header:
+.PP
+.nf
+ken 'https://staging.example.test/item?id=7' \\
+  --header 'Authorization: Bearer TEST_TOKEN'
+.fi
+.PP
+Start the console and scan:
+.PP
+.nf
+kenconsole
+set url https://staging.example.test/product?id=7
+set techniques boolean,error,union
+scan
+.fi
+.SH EXIT STATUS
+Exits 0 after a completed scan or informational command. Invalid arguments or runtime errors exit nonzero. Ctrl+C requests an early stop.
+.SH SEE ALSO
+.BR ven (1),
+.BR curl (1)
+.SH BUGS
+Detection may produce false positives and false negatives. No finding is not proof that an endpoint is safe.

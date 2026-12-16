@@ -1,0 +1,5 @@
+#!/usr/bin/env python3
+import ken
+
+if __name__ == "__main__":
+    ken.ken_console()
