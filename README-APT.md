@@ -176,4 +176,4 @@ The `VERSION` file is the release source of truth; increment it for each release
 
 ## Project source
 
-- Codeberg: https://codeberg.org/al-bert0/VEN.git
+https://github.com/to-m1/VEN-KEN.git
